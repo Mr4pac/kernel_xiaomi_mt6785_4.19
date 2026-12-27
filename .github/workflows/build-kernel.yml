@@ -34,8 +34,8 @@ jobs:
       - name: Enable DualShock 4 in defconfig
         run: |
           cd kernel
-          ls -la arch/arm64/configs/
-          DEFCONFIG_PATH=$(find arch/arm64/configs/ -maxdepth 2 -type f \( -name "*begonia*defconfig" -o -name "*mt6785*defconfig" \) | head -n 1)
+          ls -la arch/arm64/configs/vendor/ || true
+          DEFCONFIG_PATH=$(find arch/arm64/configs/ -type f \( -iname "*begonia*defconfig*" -o -name "k85v1_64_k419_defconfig" \) | sort | head -n 1)
           if [ -z "$DEFCONFIG_PATH" ]; then echo "No matching defconfig found!"; exit 1; fi
           DEFCONFIG=${DEFCONFIG_PATH#arch/arm64/configs/}
           echo "Using defconfig: $DEFCONFIG"
