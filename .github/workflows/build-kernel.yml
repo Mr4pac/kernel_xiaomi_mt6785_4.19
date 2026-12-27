@@ -16,11 +16,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex \
-            g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev \
-            lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev \
-            libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync \
-            schedtool squashfs-tools xsltproc zip zlib1g-dev python3-is-python
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3
 
       - name: Checkout kernel source
         uses: actions/checkout@v4
@@ -35,48 +31,28 @@ jobs:
           tar -xzf clang.tar.gz -C clang
           rm clang.tar.gz
 
-      - name: Enable DualShock 4 (CONFIG_HID_SONY) in defconfig
+      - name: Enable DualShock 4 in defconfig
         run: |
           DEFCONFIG=$(ls arch/arm64/configs/*begonia*defconfig | head -n 1 | xargs basename)
-          echo "Using defconfig: $DEFCONFIG"
           echo "DEFCONFIG_NAME=$DEFCONFIG" >> $GITHUB_ENV
-          cat << 'EOF' >> arch/arm64/configs/$DEFCONFIG
-          CONFIG_HID_SONY=y
-          CONFIG_SONY_FF=y
-          CONFIG_INPUT_FF_MEMLESS=y
-          EOF
+          echo "CONFIG_HID_SONY=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_SONY_FF=y" >> arch/arm64/configs/$DEFCONFIG
+          echo "CONFIG_INPUT_FF_MEMLESS=y" >> arch/arm64/configs/$DEFCONFIG
 
       - name: Compile Linux 4.19 kernel
         run: |
           export PATH="$PWD/clang/bin:$PATH"
           make O=out ARCH=arm64 $DEFCONFIG_NAME
-          make -j$(nproc --all) O=out \
-            ARCH=arm64 \
-            CC=clang \
-            CLANG_TRIPLE=aarch64-linux-gnu- \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            LLVM=1 \
-            LLVM_IAS=1
+          make -j$(nproc --all) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi- LLVM=1 LLVM_IAS=1
 
       - name: Package AnyKernel3 flashable zip
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          git clone --depth=1 https://github.com AnyKernel3
           sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
           sed -i 's|block=/dev/block/platform/omap/omap_hsmmc.0/by-name/boot;|block=auto;|g' AnyKernel3/anykernel.sh
           sed -i 's/is_slot_device=0;/is_slot_device=auto;/g' AnyKernel3/anykernel.sh
-
-          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then
-            cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
-          elif [ -f out/arch/arm64/boot/Image.gz ]; then
-            cp out/arch/arm64/boot/Image.gz AnyKernel3/
-            [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img AnyKernel3/
-          else
-            echo "Kernel image not found!" && exit 1
-          fi
-
-          cd AnyKernel3
-          zip -r9 ../Begonia-4.19-DS4-AnyKernel3.zip * -x .git README.md *placeholder
+          if [ -f out/arch/arm64/boot/Image.gz-dtb ]; then cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/; elif [ -f out/arch/arm64/boot/Image.gz ]; then cp out/arch/arm64/boot/Image.gz AnyKernel3/; [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img AnyKernel3/; else exit 1; fi
+          cd AnyKernel3 && zip -r9 ../Begonia-4.19-DS4-AnyKernel3.zip * -x .git README.md *placeholder
 
       - name: Upload AnyKernel3 artifact
         uses: actions/upload-artifact@v4
